@@ -52,6 +52,23 @@ export type Achievement = {
   earnedAt: number
 }
 
+export type Certificate = {
+  id: string
+  userId: string
+  title: string
+  issuer: string
+  credentialUrl?: string
+  uploadedAt: number
+}
+
+export type Skill = {
+  id: string
+  userId: string
+  name: string
+  endorsements: number
+  addedAt: number
+}
+
 const k = {
   users: "catalyst_users",
   currentUserId: "catalyst_current_user_id",
@@ -59,6 +76,8 @@ const k = {
   applications: "catalyst_applications",
   posts: "catalyst_posts",
   achievements: "catalyst_achievements",
+  certificates: "catalyst_certificates",
+  skills: "catalyst_skills",
 }
 
 function uid() {
@@ -340,6 +359,96 @@ export function listAchievements(): Achievement[] {
 
 export function listAchievementsByUser(userId: string): Achievement[] {
   return listAchievements().filter((a) => a.userId === userId)
+}
+
+// Certificates
+
+export function addCertificate({
+  userId,
+  title,
+  issuer,
+  credentialUrl,
+}: {
+  userId: string
+  title: string
+  issuer: string
+  credentialUrl?: string
+}): Certificate {
+  const certs = read<Certificate[]>(k.certificates, [])
+  const certificate: Certificate = {
+    id: uid(),
+    userId,
+    title,
+    issuer,
+    credentialUrl,
+    uploadedAt: Date.now(),
+  }
+  write(k.certificates, [certificate, ...certs])
+  return certificate
+}
+
+export function listCertificatesByUser(userId: string): Certificate[] {
+  return read<Certificate[]>(k.certificates, []).filter((c) => c.userId === userId)
+}
+
+export function deleteCertificate(certId: string) {
+  const certs = read<Certificate[]>(k.certificates, [])
+  write(k.certificates, certs.filter((c) => c.id !== certId))
+}
+
+// Skills
+
+export function addSkill({ userId, name }: { userId: string; name: string }): Skill {
+  const skills = read<Skill[]>(k.skills, [])
+  const existing = skills.find((s) => s.userId === userId && s.name.toLowerCase() === name.toLowerCase())
+  if (existing) return existing
+  const skill: Skill = {
+    id: uid(),
+    userId,
+    name,
+    endorsements: 0,
+    addedAt: Date.now(),
+  }
+  write(k.skills, [skill, ...skills])
+  return skill
+}
+
+export function listSkillsByUser(userId: string): Skill[] {
+  return read<Skill[]>(k.skills, []).filter((s) => s.userId === userId)
+}
+
+export function deleteSkill(skillId: string) {
+  const skills = read<Skill[]>(k.skills, [])
+  write(k.skills, skills.filter((s) => s.id !== skillId))
+}
+
+export function endorseSkill(skillId: string) {
+  const skills = read<Skill[]>(k.skills, [])
+  const idx = skills.findIndex((s) => s.id === skillId)
+  if (idx !== -1) {
+    skills[idx].endorsements += 1
+    write(k.skills, skills)
+  }
+}
+
+// Update profile with certificates and skills
+
+export function updateJobSeekerProfile(
+  userId: string,
+  profile: {
+    fullName?: string
+    education?: string
+    profession?: string
+    interests?: string
+    location?: string
+  },
+) {
+  const users = read<User[]>(k.users, [])
+  const idx = users.findIndex((u) => u.id === userId)
+  if (idx === -1) return
+  const existing = users[idx].profile || {}
+  users[idx] = { ...users[idx], profile: { ...existing, ...profile } }
+  write(k.users, users)
 }
 
 // Seed data

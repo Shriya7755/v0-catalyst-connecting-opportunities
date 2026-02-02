@@ -47,8 +47,14 @@ export function Navbar() {
               <Link href="/jobseeker/dashboard" className={`text-sm ${active("/jobseeker/dashboard")}`}>
                 Dashboard
               </Link>
+              <Link href="/jobseeker/profile" className={`text-sm ${active("/jobseeker/profile")}`}>
+                Profile
+              </Link>
               <Link href="/jobseeker/search" className={`text-sm ${active("/jobseeker/search")}`}>
                 Search Jobs
+              </Link>
+              <Link href="/jobseeker/skills-feed" className={`text-sm ${active("/jobseeker/skills-feed")}`}>
+                Skills
               </Link>
               <Link href="/jobseeker/posts" className={`text-sm ${active("/jobseeker/posts")}`}>
                 Posts
