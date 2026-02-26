@@ -30,11 +30,54 @@ export type Application = {
   createdAt: number
 }
 
+export type Post = {
+  id: string
+  userId: string
+  userName: string
+  userRole: Role
+  content: string
+  likes: number
+  comments: number
+  shares: number
+  createdAt: number
+}
+
+export type Achievement = {
+  id: string
+  userId: string
+  title: string
+  category: "certification" | "skill" | "milestone" | "endorsement"
+  description: string
+  icon: string
+  earnedAt: number
+}
+
+export type Certificate = {
+  id: string
+  userId: string
+  title: string
+  issuer: string
+  credentialUrl?: string
+  uploadedAt: number
+}
+
+export type Skill = {
+  id: string
+  userId: string
+  name: string
+  endorsements: number
+  addedAt: number
+}
+
 const k = {
   users: "catalyst_users",
   currentUserId: "catalyst_current_user_id",
   jobs: "catalyst_job_postings",
   applications: "catalyst_applications",
+  posts: "catalyst_posts",
+  achievements: "catalyst_achievements",
+  certificates: "catalyst_certificates",
+  skills: "catalyst_skills",
 }
 
 function uid() {
@@ -239,14 +282,186 @@ export function listScheduledInterviewsForRecruiter(recruiterUserId: string) {
     .map((a) => ({ applicationId: a.id, job: a.job, candidate: a.candidate, ...a.interview! }))
 }
 
+// Posts
+
+export function createPost({
+  userId,
+  userName,
+  userRole,
+  content,
+}: {
+  userId: string
+  userName: string
+  userRole: Role
+  content: string
+}): Post {
+  const posts = read<Post[]>(k.posts, [])
+  const post: Post = {
+    id: uid(),
+    userId,
+    userName,
+    userRole,
+    content,
+    likes: 0,
+    comments: 0,
+    shares: 0,
+    createdAt: Date.now(),
+  }
+  write(k.posts, [post, ...posts])
+  return post
+}
+
+export function listPosts(): Post[] {
+  return read<Post[]>(k.posts, [])
+}
+
+export function likePost(postId: string) {
+  const posts = read<Post[]>(k.posts, [])
+  const idx = posts.findIndex((p) => p.id === postId)
+  if (idx !== -1) {
+    posts[idx].likes += 1
+    write(k.posts, posts)
+  }
+}
+
+// Achievements
+
+export function addAchievement({
+  userId,
+  title,
+  category,
+  description,
+  icon,
+}: {
+  userId: string
+  title: string
+  category: "certification" | "skill" | "milestone" | "endorsement"
+  description: string
+  icon: string
+}): Achievement {
+  const achievements = read<Achievement[]>(k.achievements, [])
+  const achievement: Achievement = {
+    id: uid(),
+    userId,
+    title,
+    category,
+    description,
+    icon,
+    earnedAt: Date.now(),
+  }
+  write(k.achievements, [achievement, ...achievements])
+  return achievement
+}
+
+export function listAchievements(): Achievement[] {
+  return read<Achievement[]>(k.achievements, [])
+}
+
+export function listAchievementsByUser(userId: string): Achievement[] {
+  return listAchievements().filter((a) => a.userId === userId)
+}
+
+// Certificates
+
+export function addCertificate({
+  userId,
+  title,
+  issuer,
+  credentialUrl,
+}: {
+  userId: string
+  title: string
+  issuer: string
+  credentialUrl?: string
+}): Certificate {
+  const certs = read<Certificate[]>(k.certificates, [])
+  const certificate: Certificate = {
+    id: uid(),
+    userId,
+    title,
+    issuer,
+    credentialUrl,
+    uploadedAt: Date.now(),
+  }
+  write(k.certificates, [certificate, ...certs])
+  return certificate
+}
+
+export function listCertificatesByUser(userId: string): Certificate[] {
+  return read<Certificate[]>(k.certificates, []).filter((c) => c.userId === userId)
+}
+
+export function deleteCertificate(certId: string) {
+  const certs = read<Certificate[]>(k.certificates, [])
+  write(k.certificates, certs.filter((c) => c.id !== certId))
+}
+
+// Skills
+
+export function addSkill({ userId, name }: { userId: string; name: string }): Skill {
+  const skills = read<Skill[]>(k.skills, [])
+  const existing = skills.find((s) => s.userId === userId && s.name.toLowerCase() === name.toLowerCase())
+  if (existing) return existing
+  const skill: Skill = {
+    id: uid(),
+    userId,
+    name,
+    endorsements: 0,
+    addedAt: Date.now(),
+  }
+  write(k.skills, [skill, ...skills])
+  return skill
+}
+
+export function listSkillsByUser(userId: string): Skill[] {
+  return read<Skill[]>(k.skills, []).filter((s) => s.userId === userId)
+}
+
+export function deleteSkill(skillId: string) {
+  const skills = read<Skill[]>(k.skills, [])
+  write(k.skills, skills.filter((s) => s.id !== skillId))
+}
+
+export function endorseSkill(skillId: string) {
+  const skills = read<Skill[]>(k.skills, [])
+  const idx = skills.findIndex((s) => s.id === skillId)
+  if (idx !== -1) {
+    skills[idx].endorsements += 1
+    write(k.skills, skills)
+  }
+}
+
+// Update profile with certificates and skills
+
+export function updateJobSeekerProfile(
+  userId: string,
+  profile: {
+    fullName?: string
+    education?: string
+    profession?: string
+    interests?: string
+    location?: string
+  },
+) {
+  const users = read<User[]>(k.users, [])
+  const idx = users.findIndex((u) => u.id === userId)
+  if (idx === -1) return
+  const existing = users[idx].profile || {}
+  users[idx] = { ...users[idx], profile: { ...existing, ...profile } }
+  write(k.users, users)
+}
+
 // Seed data
 function ensureSeedData() {
   if (typeof window === "undefined") return
   try {
     if (localStorage.getItem("catalyst_seed_v1")) return
     const jobs = read<JobPosting[]>(k.jobs, [])
+    const posts = read<Post[]>(k.posts, [])
+    const achievements = read<Achievement[]>(k.achievements, [])
+    const now = Date.now()
+
     if (jobs.length === 0) {
-      const now = Date.now()
       const sample: JobPosting[] = [
         {
           id: uid(),
@@ -281,6 +496,88 @@ function ensureSeedData() {
       ]
       write(k.jobs, sample)
     }
+
+    if (posts.length === 0) {
+      const samplePosts: Post[] = [
+        {
+          id: uid(),
+          userId: "seed-user-1",
+          userName: "Sarah Ahmed",
+          userRole: "job-seeker",
+          content: "Excited to share that I just completed my AWS Solutions Architect certification! 🎉 Looking forward to applying these skills in my next role.",
+          likes: 24,
+          comments: 5,
+          shares: 3,
+          createdAt: now - 1000 * 60 * 60 * 24 * 2,
+        },
+        {
+          id: uid(),
+          userId: "seed-user-2",
+          userName: "Priya Sharma",
+          userRole: "job-seeker",
+          content: "Just launched my new project: A real-time collaboration tool built with React and Node.js. Open to feedback and collaboration opportunities!",
+          likes: 48,
+          comments: 12,
+          shares: 8,
+          createdAt: now - 1000 * 60 * 60 * 24 * 1,
+        },
+        {
+          id: uid(),
+          userId: "seed-rec-1",
+          userName: "Catalyst Labs",
+          userRole: "recruiter",
+          content: "We're hiring! Check out our open positions for Product Managers, Engineers, and Designers. Join our team and make an impact. 🚀",
+          likes: 156,
+          comments: 34,
+          shares: 89,
+          createdAt: now - 1000 * 60 * 60,
+        },
+      ]
+      write(k.posts, samplePosts)
+    }
+
+    if (achievements.length === 0) {
+      const sampleAchievements: Achievement[] = [
+        {
+          id: uid(),
+          userId: "seed-user-1",
+          title: "AWS Solutions Architect",
+          category: "certification",
+          description: "Professional-level certification in AWS cloud architecture",
+          icon: "🏆",
+          earnedAt: now - 1000 * 60 * 60 * 24 * 30,
+        },
+        {
+          id: uid(),
+          userId: "seed-user-1",
+          title: "JavaScript Expert",
+          category: "skill",
+          description: "Mastered advanced JavaScript patterns and best practices",
+          icon: "⭐",
+          earnedAt: now - 1000 * 60 * 60 * 24 * 60,
+        },
+        {
+          id: uid(),
+          userId: "seed-user-2",
+          title: "First 100 Connections",
+          category: "milestone",
+          description: "Reached 100 connections on Catalyst",
+          icon: "🌟",
+          earnedAt: now - 1000 * 60 * 60 * 24 * 15,
+        },
+        {
+          id: uid(),
+          userId: "seed-user-2",
+          title: "React Specialist",
+          category: "skill",
+          description: "Endorsed by 5+ professionals for React expertise",
+          icon: "💪",
+          earnedAt: now - 1000 * 60 * 60 * 24 * 45,
+        },
+      ]
+      write(k.achievements, sampleAchievements)
+    }
+
     localStorage.setItem("catalyst_seed_v1", "1")
   } catch {}
 }
