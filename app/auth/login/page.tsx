@@ -1,165 +1,106 @@
-"use client"
+'use client'
 
-import type React from "react"
+import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 
-import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { login, setCurrentUserId } from "@/lib/mock-db"
-import AuthShell from "@/components/auth/auth-shell"
-
-export default function LoginPage() {
-  const router = useRouter()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [show, setShow] = useState(false)
+export default function Page() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const rippleRef = useRef<HTMLSpanElement>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const router = useRouter()
 
-  function doRipple(e: React.MouseEvent<HTMLButtonElement>) {
-    const span = rippleRef.current
-    if (!span) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    span.style.left = `${x}px`
-    span.style.top = `${y}px`
-    span.classList.remove("ripple--run")
-    // force reflow
-    void span.offsetWidth
-    span.classList.add("ripple--run")
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const supabase = createClient()
+    setIsLoading(true)
+    setError(null)
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+        options: {
+          emailRedirectTo:
+            process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
+            `${window.location.origin}/auth/callback`,
+        },
+      })
+      if (error) throw error
+      router.push('/protected')
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : 'An error occurred')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
-    <AuthShell title="Log in to Catalyst" subtitle="Welcome back! Access your dashboard, messages, and interviews.">
-      <form
-        className="grid gap-5"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setError(null)
-          const user = login({ email, password })
-          if (!user) {
-            setError("Invalid credentials. Try demo chips below or sign up.")
-            return
-          }
-          setCurrentUserId(user.id)
-          const path = !user.profileComplete
-            ? user.role === "job-seeker"
-              ? "/jobseeker/profile-setup"
-              : "/recruiter/profile-setup"
-            : user.role === "job-seeker"
-              ? "/jobseeker/dashboard"
-              : "/recruiter/dashboard"
-          router.push(path)
-        }}
-      >
-        <div className="grid gap-1.5">
-          <label htmlFor="email" className="text-sm text-[color:var(--text-muted)]">
-            Email
-          </label>
-          <input
-            id="email"
-            required
-            type="email"
-            placeholder="you@company.com"
-            className="h-11 rounded-lg border border-[color:var(--input-border)] bg-white px-3 outline-none transition shadow-sm hover:shadow focus:border-[color:var(--brand-blue)] focus:ring-2 focus:ring-[color:var(--brand-blue)]/25"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">Login</CardTitle>
+              <CardDescription>
+                Enter your email below to login to your account
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleLogin}>
+                <div className="flex flex-col gap-6">
+                  <div className="grid gap-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="m@example.com"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                  {error && <p className="text-sm text-red-500">{error}</p>}
+                  <Button type="submit" className="w-full" disabled={isLoading}>
+                    {isLoading ? 'Logging in...' : 'Login'}
+                  </Button>
+                </div>
+                <div className="mt-4 text-center text-sm">
+                  Don&apos;t have an account?{' '}
+                  <Link
+                    href="/auth/sign-up"
+                    className="underline underline-offset-4"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
         </div>
-
-        <div className="grid gap-1.5">
-          <label htmlFor="password" className="text-sm text-[color:var(--text-muted)]">
-            Password
-          </label>
-          <div className="relative">
-            <input
-              id="password"
-              required
-              type={show ? "text" : "password"}
-              placeholder="••••••••"
-              className="h-11 w-full rounded-lg border border-[color:var(--input-border)] bg-white px-3 pr-10 outline-none transition shadow-sm hover:shadow focus:border-[color:var(--brand-blue)] focus:ring-2 focus:ring-[color:var(--brand-blue)]/25"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
-            />
-            <button
-              type="button"
-              aria-label={show ? "Hide password" : "Show password"}
-              onClick={() => setShow((s) => !s)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-xs px-2 py-1 rounded bg-[color:var(--brand-blue)]/10 text-[color:var(--brand-ink)] hover:bg-[color:var(--brand-blue)]/20 transition"
-            >
-              {show ? "Hide" : "Show"}
-            </button>
-          </div>
-        </div>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        {/* Demo chips */}
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-[color:var(--text-muted)]">Try:</span>
-          <button
-            type="button"
-            className="chip"
-            onClick={() => {
-              setEmail("seeker@catalyst.dev")
-              setPassword("password")
-            }}
-          >
-            Job Seeker demo
-          </button>
-          <button
-            type="button"
-            className="chip"
-            onClick={() => {
-              setEmail("recruiter@catalyst.dev")
-              setPassword("password")
-            }}
-          >
-            Recruiter demo
-          </button>
-          <a href="/auth/signup" className="ml-auto underline">
-            Create account
-          </a>
-        </div>
-
-        <Button
-          type="submit"
-          className="relative overflow-hidden rounded-lg bg-[color:var(--brand-blue)] hover:bg-[color:var(--brand-blue)]/90 text-white h-11"
-          onClick={doRipple}
-        >
-          Log in
-          <span ref={rippleRef} className="ripple" />
-        </Button>
-      </form>
-
-      <style jsx>{`
-        .chip{
-          border:1px solid var(--card-border);
-          background: white;
-          padding: 6px 10px;
-          border-radius: 999px;
-          transition: transform .15s ease, background .2s ease;
-        }
-        .chip:hover{ transform: translateY(-1px); background: color-mix(in oklch, white, var(--brand-blue) 5%) }
-        .ripple{
-          position:absolute;
-          transform: translate(-50%, -50%);
-          width: 10px; height: 10px;
-          border-radius: 999px;
-          background: rgba(255,255,255,.6);
-          pointer-events:none;
-          opacity: 0;
-        }
-        .ripple--run{
-          animation: ripple .6s ease-out;
-        }
-        @keyframes ripple{
-          from{ opacity:.6; width:0; height:0 }
-          to{ opacity:0; width:260px; height:260px }
-        }
-      `}</style>
-    </AuthShell>
+      </div>
+    </div>
   )
 }

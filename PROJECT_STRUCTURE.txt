@@ -1,0 +1,202 @@
+PROJECT STRUCTURE - Backend Database Setup
+═══════════════════════════════════════════════════════════════════════════
+
+/vercel/share/v0-project/
+│
+├── 📋 DOCUMENTATION FILES (Read these first!)
+│   ├── README_DATABASE.md ...................... ⭐ START HERE - Overview
+│   ├── SETUP_CHECKLIST.md ...................... Step-by-step setup
+│   ├── DATABASE_SETUP_GUIDE.md ................. Detailed reference
+│   ├── QUICK_REFERENCE.md ...................... Code examples
+│   ├── BACKEND_SETUP_SUMMARY.md ................ Architecture
+│   ├── SETUP_COMPLETE.txt ...................... This setup summary
+│   └── PROJECT_STRUCTURE.txt ................... This file
+│
+├── 📊 DATABASE SCHEMA
+│   └── database_setup.sql ...................... SQL to run in Supabase
+│                                               (Contains: tables, RLS, triggers, indexes)
+│
+├── 🔐 SUPABASE INTEGRATION
+│   ├── middleware.ts ........................... Session management middleware
+│   ├── .env.development.local .................. Environment variables
+│   │                                           (auto-set from Supabase integration)
+│   └── lib/supabase/
+│       ├── client.ts ........................... Browser client setup
+│       ├── server.ts ........................... Server client setup  
+│       ├── proxy.ts ............................ Session proxy handler
+│       └── helpers.ts .......................... Helper functions (USE THIS!)
+│
+├── 🔑 AUTHENTICATION ROUTES
+│   └── app/auth/
+│       ├── login/ ............................. Login page
+│       │   └── page.tsx
+│       ├── sign-up/ ........................... Sign up page
+│       │   └── page.tsx
+│       └── callback/ .......................... Auth callback route
+│           └── route.ts
+│
+└── 📱 MAIN APP
+    └── app/
+        ├── page.tsx ........................... Home page
+        ├── layout.tsx ......................... Root layout
+        ├── jobseeker/ ......................... Job seeker pages
+        ├── recruiter/ ......................... Recruiter pages
+        └── [other pages...]
+
+═══════════════════════════════════════════════════════════════════════════
+
+📚 READING ORDER:
+
+1️⃣  SETUP (Do this first)
+    → SETUP_CHECKLIST.md (Execute database_setup.sql)
+    → Test auth flow at /auth/sign-up
+
+2️⃣  UNDERSTAND (Learn the system)
+    → README_DATABASE.md (Overview)
+    → BACKEND_SETUP_SUMMARY.md (Architecture)
+
+3️⃣  BUILD (Start coding)
+    → QUICK_REFERENCE.md (Code examples)
+    → Check lib/supabase/helpers.ts (Available functions)
+
+4️⃣  REFERENCE (When you need help)
+    → DATABASE_SETUP_GUIDE.md (Detailed info)
+
+═══════════════════════════════════════════════════════════════════════════
+
+🗄️ DATABASE TABLES:
+
+PROFILES
+├─ id: UUID (Primary Key)
+├─ first_name, last_name, email: TEXT
+├─ bio: TEXT
+├─ avatar_url: TEXT
+├─ location: TEXT
+├─ skills: TEXT[]
+├─ experience_level: TEXT (beginner/intermediate/expert)
+└─ created_at, updated_at: TIMESTAMP
+
+OPPORTUNITIES  
+├─ id: UUID (Primary Key)
+├─ user_id: UUID (Foreign Key → auth.users)
+├─ title, description: TEXT
+├─ category: TEXT
+├─ location: TEXT
+├─ remote: BOOLEAN
+├─ salary_min, salary_max: INTEGER
+├─ salary_currency: TEXT
+├─ required_skills: TEXT[]
+├─ experience_level: TEXT
+├─ status: TEXT (open/closed/filled)
+├─ deadline: TIMESTAMP
+├─ views_count, applications_count: INTEGER
+└─ created_at, updated_at: TIMESTAMP
+
+APPLICATIONS
+├─ id: UUID (Primary Key)
+├─ opportunity_id: UUID (Foreign Key → opportunities)
+├─ user_id: UUID (Foreign Key → auth.users)
+├─ status: TEXT (pending/reviewed/rejected/accepted)
+├─ cover_letter: TEXT
+└─ created_at, updated_at: TIMESTAMP
+
+INTERACTIONS
+├─ id: UUID (Primary Key)
+├─ user_id: UUID (Foreign Key → auth.users)
+├─ opportunity_id: UUID (Foreign Key → opportunities)
+├─ interaction_type: TEXT (save/view/share)
+└─ created_at: TIMESTAMP
+
+═══════════════════════════════════════════════════════════════════════════
+
+🔧 HELPER FUNCTIONS (lib/supabase/helpers.ts):
+
+OPPORTUNITIES:
+├─ getOpportunities(filters) ............. Fetch with filters
+├─ getOpportunityById(id) ................ Get one opportunity
+├─ createOpportunity(data) ............... Create new opportunity
+└─ updateOpportunity(id, updates) ........ Update opportunity
+
+APPLICATIONS:
+├─ applyToOpportunity(id, letter) ........ Submit application
+├─ getUserApplications() ................. Get user's applications
+├─ getOpportunityApplications(id) ........ Get applications for opportunity
+└─ updateApplicationStatus(id, status) ... Change application status
+
+PROFILES:
+├─ getUserProfile() ...................... Get current user profile
+├─ updateProfile(updates) ................ Update user profile
+└─ getProfileById(userId) ................ Get any user profile
+
+INTERACTIONS:
+├─ saveOpportunity(id) ................... Save opportunity
+├─ removeSavedOpportunity(id) ............ Unsave opportunity
+├─ getSavedOpportunities() ............... Get user's saved opportunities
+└─ recordView(id) ........................ Track opportunity view
+
+═══════════════════════════════════════════════════════════════════════════
+
+🚀 COMMON USAGE PATTERNS:
+
+SERVER COMPONENT (fetch data):
+┌─────────────────────────────────────────┐
+│ import { createClient } from '...'      │
+│                                         │
+│ const supabase = await createClient()   │
+│ const { data } = await supabase         │
+│   .from('opportunities')                │
+│   .select('*')                          │
+│ return <div>{/* render */}</div>        │
+└─────────────────────────────────────────┘
+
+CLIENT COMPONENT (interactive):
+┌─────────────────────────────────────────┐
+│ 'use client'                            │
+│ import { getOpportunities } from '...'  │
+│ import { useEffect, useState } from ... │
+│                                         │
+│ useEffect(() => {                       │
+│   getOpportunities().then(setData)      │
+│ }, [])                                  │
+│                                         │
+│ return <div>{/* render */}</div>        │
+└─────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════
+
+🔒 SECURITY:
+
+✅ Row Level Security (RLS) on all tables
+✅ Automatic profile creation on signup (database trigger)
+✅ Email confirmation required
+✅ Foreign key constraints enforce data integrity
+✅ Cascading deletes prevent orphaned data
+✅ Secure password hashing via Supabase Auth
+✅ Session management via middleware
+
+═══════════════════════════════════════════════════════════════════════════
+
+⚡ PERFORMANCE:
+
+✅ Indexes on:
+  - opportunities.user_id (fast recruiter queries)
+  - opportunities.status (fast status filtering)
+  - opportunities.created_at DESC (fast recent queries)
+  - applications.opportunity_id (fast application lookup)
+  - applications.user_id (fast user applications)
+  - applications.status (fast status filtering)
+  - interactions.user_id (fast user interactions)
+  - interactions.opportunity_id (fast opportunity interactions)
+
+✅ Production-ready schema with proper relationships
+
+═══════════════════════════════════════════════════════════════════════════
+
+🎯 NEXT ACTIONS:
+
+1. Read README_DATABASE.md
+2. Follow SETUP_CHECKLIST.md (execute database_setup.sql)
+3. Test authentication
+4. Start building features using lib/supabase/helpers.ts
+
+═══════════════════════════════════════════════════════════════════════════
